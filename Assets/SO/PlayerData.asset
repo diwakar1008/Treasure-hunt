@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cc03f22f23654d44a812bc0c63fc287b, type: 3}
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
-  playerName: Aadrika Chutki
+  playerName: Narendra Modi
