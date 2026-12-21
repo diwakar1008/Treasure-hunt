@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
@@ -5,4 +6,9 @@ using TMPro;
 public class PlayerData : ScriptableObject
 {
     public string playerName;
+
+    [Header("Inventory")]
+    public int inventoryCapacity = 20;
+    public int hotbarSize = 5;
+    public List<InventoryItem> startingItems = new List<InventoryItem>();
 }

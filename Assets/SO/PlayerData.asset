@@ -13,3 +13,10 @@ MonoBehaviour:
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
   playerName: Narendra Modi
+  inventoryCapacity: 20
+  hotbarSize: 5
+  startingItems:
+  - itemData: {fileID: 11400000, guid: 3c2d64538f774157a8d7a48301e739d1, type: 2}
+    quantity: 1
+  - itemData: {fileID: 11400000, guid: 30e14611255f4d9ea3b485aff43ef464, type: 2}
+    quantity: 3
