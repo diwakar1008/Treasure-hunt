@@ -40,7 +40,7 @@ public class ItemSlotView : MonoBehaviour
     {
         if (selectionImage != null)
         {
-            selectionImage.gameObject.SetActive(selected);
+            selectionImage.enabled = selected;
         }
     }
 }

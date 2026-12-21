@@ -42,6 +42,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float platformerGravityScale = 2f;
 
     [Header("Input")]
+    [SerializeField] private InputActionAsset inputActions;
     [SerializeField] private Key moveUpKey = Key.W;
     [SerializeField] private Key moveDownKey = Key.S;
     [SerializeField] private Key moveLeftKey = Key.A;
@@ -57,6 +58,7 @@ public class PlayerController : MonoBehaviour
     private HashSet<int> animatorParameters;
 
     private Vector2 moveInput;
+    private InputAction moveAction;
     private bool isDead;
     private int currentHealth;
     private float nextActionTime;
@@ -75,6 +77,29 @@ public class PlayerController : MonoBehaviour
         ApplyMovementMode();
         ApplyVariantController();
         currentHealth = maxHealth;
+        CacheMoveAction();
+    }
+
+    private void OnEnable()
+    {
+        if (moveAction != null)
+        {
+            moveAction.Enable();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (moveAction != null)
+        {
+            moveAction.Disable();
+        }
+    }
+
+    private void CacheMoveAction()
+    {
+        InputActionMap actionMap = inputActions != null ? inputActions.FindActionMap("Normal") : null;
+        moveAction = actionMap != null ? actionMap.FindAction("Move") : null;
     }
 
     private void OnValidate()
@@ -104,10 +129,17 @@ public class PlayerController : MonoBehaviour
 
         moveInput = Vector2.zero;
 
-        if (IsKeyPressed(moveLeftKey)) moveInput.x -= 1f;
-        if (IsKeyPressed(moveRightKey)) moveInput.x += 1f;
-        if (IsKeyPressed(moveDownKey)) moveInput.y -= 1f;
-        if (IsKeyPressed(moveUpKey)) moveInput.y += 1f;
+        if (moveAction != null)
+        {
+            moveInput = moveAction.ReadValue<Vector2>();
+        }
+        else
+        {
+            if (IsKeyPressed(moveLeftKey)) moveInput.x -= 1f;
+            if (IsKeyPressed(moveRightKey)) moveInput.x += 1f;
+            if (IsKeyPressed(moveDownKey)) moveInput.y -= 1f;
+            if (IsKeyPressed(moveUpKey)) moveInput.y += 1f;
+        }
 
         if (movementMode == PlayerMovementMode.Platformer)
         {
