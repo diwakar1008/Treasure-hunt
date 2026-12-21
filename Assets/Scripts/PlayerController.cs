@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public enum HumanCharacterVariant
 {
@@ -37,19 +38,14 @@ public class PlayerController : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private PlayerMovementMode movementMode = PlayerMovementMode.TopDown;
     [SerializeField] private float walkSpeed = 3f;
-    [SerializeField] private float runSpeed = 6f;
     [SerializeField] private float acceleration = 30f;
     [SerializeField] private float platformerGravityScale = 2f;
 
-    [Header("Jump")]
-    [SerializeField] private bool canJump = true;
-    [SerializeField] private float jumpVelocity = 8f;
-    [SerializeField] private float topDownJumpDuration = 0.6f;
-    [SerializeField] private float groundCheckDistance = 0.15f;
-    [SerializeField] private LayerMask groundLayerMask;
-
     [Header("Input")]
-    [SerializeField] private Controls controls;
+    [SerializeField] private Key moveUpKey = Key.W;
+    [SerializeField] private Key moveDownKey = Key.S;
+    [SerializeField] private Key moveLeftKey = Key.A;
+    [SerializeField] private Key moveRightKey = Key.D;
     [SerializeField] private float actionCooldown = 0.2f;
 
     [Header("Health")]
@@ -61,9 +57,6 @@ public class PlayerController : MonoBehaviour
     private HashSet<int> animatorParameters;
 
     private Vector2 moveInput;
-    private bool isGrounded = true;
-    private bool isJumping;
-    private float jumpTimer;
     private bool isDead;
     private int currentHealth;
     private float nextActionTime;
@@ -78,20 +71,10 @@ public class PlayerController : MonoBehaviour
         spriteRenderer = GetComponent<SpriteRenderer>();
         animator = GetComponent<Animator>();
 
-        if (groundLayerMask.value == 0)
-        {
-            groundLayerMask = Physics2D.DefaultRaycastLayers;
-        }
-
         CacheAnimatorParameters();
         ApplyMovementMode();
         ApplyVariantController();
         currentHealth = maxHealth;
-
-        if (controls == null)
-        {
-            controls = ScriptableObject.CreateInstance<Controls>();
-        }
     }
 
     private void OnValidate()
@@ -121,10 +104,10 @@ public class PlayerController : MonoBehaviour
 
         moveInput = Vector2.zero;
 
-        if (Input.GetKey(controls.moveLeft)) moveInput.x -= 1f;
-        if (Input.GetKey(controls.moveRight)) moveInput.x += 1f;
-        if (Input.GetKey(controls.moveDown)) moveInput.y -= 1f;
-        if (Input.GetKey(controls.moveUp)) moveInput.y += 1f;
+        if (IsKeyPressed(moveLeftKey)) moveInput.x -= 1f;
+        if (IsKeyPressed(moveRightKey)) moveInput.x += 1f;
+        if (IsKeyPressed(moveDownKey)) moveInput.y -= 1f;
+        if (IsKeyPressed(moveUpKey)) moveInput.y += 1f;
 
         if (movementMode == PlayerMovementMode.Platformer)
         {
@@ -132,8 +115,6 @@ public class PlayerController : MonoBehaviour
         }
 
         UpdateFacing(moveInput.x);
-        HandleActionInput();
-        UpdateJumpTimer();
         UpdateLocomotionParameter();
     }
 
@@ -155,12 +136,6 @@ public class PlayerController : MonoBehaviour
             float targetX = moveInput.x * CurrentSpeed();
             float newX = Mathf.MoveTowards(rb.linearVelocity.x, targetX, acceleration * Time.fixedDeltaTime);
             rb.linearVelocity = new Vector2(newX, rb.linearVelocity.y);
-            CheckGrounded();
-
-            if (isJumping && isGrounded)
-            {
-                isJumping = false;
-            }
         }
     }
 
@@ -276,77 +251,9 @@ public class PlayerController : MonoBehaviour
         currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
     }
 
-    private void HandleActionInput()
-    {
-        if (Time.time < nextActionTime)
-        {
-            return;
-        }
-
-        if (Input.GetKeyDown(controls.attack))
-        {
-            PlayAttack();
-        }
-        else if (Input.GetKeyDown(controls.axe))
-        {
-            PlayAxe();
-        }
-        else if (canJump && Input.GetKeyDown(controls.jump))
-        {
-            TryJump();
-        }
-    }
-
-    private void TryJump()
-    {
-        if (movementMode == PlayerMovementMode.Platformer)
-        {
-            if (!isGrounded)
-            {
-                return;
-            }
-
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpVelocity);
-            isGrounded = false;
-            isJumping = true;
-            jumpTimer = 0f;
-        }
-        else if (!isJumping)
-        {
-            isJumping = true;
-            jumpTimer = 0f;
-        }
-    }
-
-    private void UpdateJumpTimer()
-    {
-        if (!isJumping || movementMode != PlayerMovementMode.TopDown)
-        {
-            return;
-        }
-
-        jumpTimer += Time.deltaTime;
-
-        if (jumpTimer >= topDownJumpDuration)
-        {
-            isJumping = false;
-        }
-    }
-
     private void UpdateLocomotionParameter()
     {
-        int locomotion = 0;
-
-        if (isJumping || (movementMode == PlayerMovementMode.Platformer && !isGrounded))
-        {
-            locomotion = 3;
-        }
-        else if (moveInput.sqrMagnitude > 0.001f)
-        {
-            locomotion = IsRunning ? 2 : 1;
-        }
-
-        SetAnimatorFloat(LocomotionHash, locomotion);
+        SetAnimatorFloat(LocomotionHash, moveInput.sqrMagnitude > 0.001f ? 1f : 0f);
     }
 
     private void UpdateFacing(float horizontalInput)
@@ -361,28 +268,16 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private void CheckGrounded()
-    {
-        if (movementMode != PlayerMovementMode.Platformer)
-        {
-            isGrounded = true;
-            return;
-        }
-
-        Vector2 origin = rb.position + Vector2.up * 0.05f;
-        RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, groundCheckDistance + 0.05f, groundLayerMask);
-        isGrounded = hit.collider != null && rb.linearVelocity.y <= 0.1f;
-    }
-
     private float CurrentSpeed()
     {
-        return IsRunning ? runSpeed : walkSpeed;
+        return walkSpeed;
     }
 
-    private bool IsRunning =>
-        controls != null
-        && Input.GetKey(controls.run)
-        && !Input.GetKey(controls.walk);
+    private static bool IsKeyPressed(Key key)
+    {
+        var keyboard = Keyboard.current;
+        return keyboard != null && key != default && keyboard[key].isPressed;
+    }
 
     private void TriggerAction(int parameterHash)
     {
